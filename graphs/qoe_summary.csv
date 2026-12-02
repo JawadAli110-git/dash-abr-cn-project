@@ -1,0 +1,10 @@
+Profile,Strategy,Avg_Bitrate_kbps,Avg_Buffer_sec,Stall_Count,Rebuffer_Ratio_%,Bitrate_Switches,BW_Utilization_%,Composite_QoE
+Oscillating,BOLA (Buffer),573.4,11.99,2,0.59,7,24.9,-2.462
+Oscillating,Dynamic ABR,612.6,41.46,3,0.0,6,26.6,-3.923
+Oscillating,Throughput,638.3,27.2,3,1.14,5,27.8,-3.888
+Stable,BOLA (Buffer),416.0,12.56,0,0.0,5,20.8,0.394
+Stable,Dynamic ABR,1443.2,9.34,0,0.0,1,72.2,1.438
+Stable,Throughput,474.4,12.19,1,1.16,6,23.7,-1.051
+Stepdown,BOLA (Buffer),707.7,11.25,2,0.55,3,39.3,-2.304
+Stepdown,Dynamic ABR,725.9,9.54,4,0.59,4,40.3,-5.298
+Stepdown,Throughput,658.6,13.05,2,0.0,3,36.6,-2.362

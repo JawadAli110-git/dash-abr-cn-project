@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>DASH ABR Experiment Player</title>
+  <script src="https://cdn.dashjs.org/v4.7.4/dash.all.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #111; color: #eee; padding: 20px; max-width: 900px; margin: auto; }
+    video { width: 100%; background: #000; border-radius: 8px; }
+    .controls, .stats { display: flex; gap: 15px; flex-wrap: wrap; margin: 15px 0; align-items: center; }
+    .card { background: #222; padding: 12px 18px; border-radius: 6px; min-width: 140px; }
+    .card span { display: block; font-size: 20px; font-weight: bold; color: #4fc3f7; margin-top: 4px; }
+    select, button { padding: 8px 14px; font-size: 14px; border-radius: 5px; border: none; cursor: pointer; }
+    button { background: #2196f3; color: white; font-weight: bold; }
+    button:hover { background: #1976d2; }
+  </style>
+</head>
+<body>
+  <h2>DASH Adaptive Bitrate (ABR) Player</h2>
+
+  <div class="controls">
+    <label>ABR Strategy:
+      <select id="abrSelect">
+        <option value="abrDynamic">Dynamic ABR</option>
+        <option value="abrBola">BOLA (Buffer-Based)</option>
+        <option value="abrThroughput">Throughput-Based</option>
+      </select>
+    </label>
+    <button onclick="startPlayer()">Load / Restart Video</button>
+    <button onclick="exportCSV()" style="background:#4caf50;">Export CSV</button>
+  </div>
+
+  <video id="videoPlayer" controls muted></video>
+
+  <div class="stats">
+    <div class="card">Current Bitrate <span id="bitrate">0 kbps</span></div>
+    <div class="card">Buffer Level <span id="buffer">0.0 s</span></div>
+    <div class="card">Startup Delay <span id="startup">-</span></div>
+    <div class="card">Stall Count <span id="stalls">0</span></div>
+    <div class="card">Bitrate Switches <span id="switches">0</span></div>
+  </div>
+
+  <script>
+    let player, intervalId;
+    let logs = [];
+    let lastQuality = -1, switchCount = 0, stallCount = 0;
+    let initTime = 0, startupRecorded = false;
+
+    function startPlayer() {
+      if (player) player.reset();
+      if (intervalId) clearInterval(intervalId);
+
+      logs = [];
+      lastQuality = -1;
+      switchCount = 0;
+      stallCount = 0;
+      startupRecorded = false;
+      document.getElementById('stalls').innerText = '0';
+      document.getElementById('switches').innerText = '0';
+      document.getElementById('startup').innerText = '...';
+
+      const strategy = document.getElementById('abrSelect').value;
+      const video = document.getElementById('videoPlayer');
+      const url = '/dash/manifest.mpd';
+
+      player = dashjs.MediaPlayer().create();
+      player.updateSettings({
+        streaming: {
+          abr: { ABRStrategy: strategy }
+        }
+      });
+
+      initTime = performance.now();
+      player.initialize(video, url, true);
+
+      player.on(dashjs.MediaPlayer.events.PLAYBACK_STARTED, () => {
+        if (!startupRecorded) {
+          const delay = ((performance.now() - initTime) / 1000).toFixed(2);
+          document.getElementById('startup').innerText = delay + ' s';
+          startupRecorded = true;
+        }
+      });
+
+      player.on(dashjs.MediaPlayer.events.BUFFER_EMPTY, () => {
+        stallCount++;
+        document.getElementById('stalls').innerText = stallCount;
+      });
+
+      intervalId = setInterval(() => {
+        if (!player || video.paused) return;
+        const qualityIdx = player.getQualityFor('video');
+        const bitrateList = player.getBitrateInfoListFor('video');
+        const currentBitrate = bitrateList[qualityIdx] ? Math.round(bitrateList[qualityIdx].bitrate / 1000) : 0;
+        const bufferLevel = player.getBufferLength('video').toFixed(2);
+
+        if (lastQuality !== -1 && lastQuality !== qualityIdx) {
+          switchCount++;
+          document.getElementById('switches').innerText = switchCount;
+        }
+        lastQuality = qualityIdx;
+
+        document.getElementById('bitrate').innerText = currentBitrate + ' kbps';
+        document.getElementById('buffer').innerText = bufferLevel + ' s';
+
+        logs.push({
+          time_sec: video.currentTime.toFixed(1),
+          strategy: strategy,
+          bitrate_kbps: currentBitrate,
+          buffer_sec: bufferLevel,
+          stalls: stallCount,
+          switches: switchCount
+        });
+      }, 1000);
+    }
+
+    function exportCSV() {
+      if (logs.length === 0) return alert('Pehle video play karein!');
+      const header = 'time_sec,strategy,bitrate_kbps,buffer_sec,stalls,switches\n';
+      const rows = logs.map(r => `${r.time_sec},${r.strategy},${r.bitrate_kbps},${r.buffer_sec},${r.stalls},${r.switches}`).join('\n');
+      const blob = new Blob([header + rows], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `dash_metrics_${document.getElementById('abrSelect').value}.csv`;
+      a.click();
+    }
+
+    window.onload = startPlayer;
+  </script>
+</body>
+</html>
